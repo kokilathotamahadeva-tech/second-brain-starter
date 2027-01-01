@@ -1,0 +1,35 @@
+# Local personal data & secrets (never commit!)
+data.json
+**/data.json
+!data.example.json
+.claudian/
+.obsidian/workspace.json
+.obsidian/workspaces.json
+.obsidian/graph.json
+.obsidian/plugins/*/data.json
+codexbar-cli.json
+ranking.json
+videos.json
+*.env
+.env
+.env.*
+scripts/audit-blocklist.local.txt
+
+# Personal notes & generated files
+vault-template/计划/**/*.md
+vault-template/灵感/解析/**/*.md
+vault-template/随手记/收件箱.md
+vault-template/模型档案/**/*.md
+vault-template/学习/**/*.md
+
+# Build outputs & large binaries (publish via GitHub Releases, not Git)
+release/
+dist/
+*.exe
+*.dll
+*.zip
+*.pdb
+*.log
+node_modules/
+.DS_Store
+Thumbs.db

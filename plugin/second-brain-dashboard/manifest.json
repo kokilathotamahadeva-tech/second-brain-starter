@@ -1,0 +1,9 @@
+{
+  "id": "second-brain-dashboard",
+  "name": "第二大脑看板",
+  "version": "1.1.0",
+  "minAppVersion": "1.8.0",
+  "description": "开箱即用的个人第二大脑规划看板：支持主流大模型 API 一键接入与导入、可选 Claudian 周会话归档、AI 综合评分与 CodexBar / DeepSeek 额度监控。",
+  "author": "Second Brain Starter · based on ziyu-llm/obsidian-ai-dashboard",
+  "isDesktopOnly": true
+}

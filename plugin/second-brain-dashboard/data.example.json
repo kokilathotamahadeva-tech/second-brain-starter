@@ -1,0 +1,22 @@
+{
+  "watch": "langgenius/dify\nn8n-io/n8n\nlangchain-ai/langgraph",
+  "topic": "ai-agent",
+  "videoKeywords": "AI 资讯, AI 应用, 大模型, AI Agent",
+  "douyinSeeds": "",
+  "engine": "",
+  "base": "",
+  "model": "",
+  "apiProfiles": [],
+  "activeProfileId": "",
+  "chatChoice": "",
+  "efforts": {},
+  "bindings": {},
+  "drafts": {},
+  "cardPlans": {},
+  "inspiration": null,
+  "autoArticles": true,
+  "deepseekBalanceEnabled": true,
+  "showChromeIp": true,
+  "ipFallbackFetch": true,
+  "fontScale": 1
+}
