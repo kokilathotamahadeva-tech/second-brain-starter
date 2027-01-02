@@ -8,7 +8,7 @@ $LauncherDir = Join-Path $RepoRoot 'launcher'
 $OutDir = Join-Path (Split-Path -Parent $RepoRoot) 'release'
 $StageDir = Join-Path $OutDir '_payload_stage'
 $PayloadZip = Join-Path $OutDir 'payload.zip'
-$OutExe = Join-Path $OutDir 'SecondBrain-Setup-v1.1.0.exe'
+$OutExe = Join-Path $OutDir 'SecondBrain-Setup-v1.2.0.exe'
 $CscPath = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 
 if (-not (Test-Path $CscPath)) {

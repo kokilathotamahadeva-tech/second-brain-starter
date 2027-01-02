@@ -7,11 +7,12 @@
 ## ✨ 核心特性
 
 - **开箱即用原生视图**：点击 Obsidian 左侧「仪表盘」图标即可直接打开完整规划板（也保留 `第二大脑.md` 原生 `second-brain` 代码块与旧版 Dataview 兼容桥）。
-- **单个 `.exe` 一键安装器**：Windows 双击 `SecondBrain-Setup-v1.1.0.exe` 即可：
+- **单个 `.exe` 一键全家桶安装器（v1.2.0）**：Windows 双击 `SecondBrain-Setup-v1.2.0.exe` 即可一站式完成：
+  - 若本机**未安装 Obsidian**，自动从官网 GitHub Release 下载并静默安装（SHA-256 校验）；
   - 无损挂载到已有 Obsidian 库，**或** 一键创建全新空白「第二大脑」库；
+  - 自动从本项目 Release 下载并配置 **CodexBar CLI（Harness 版）**，可选下载 **CodexBar 桌面托盘端**（方便 GUI 登录 Codex / Gemini / DeepSeek）；
   - 联网从 GitHub 官方 Release 自动下载并启用配套第三方插件（`Dataview`、可选 `Claudian`、`Obsidian Git`、`Commander`）；
-  - 可选自动检测并写入本机 `codexbar-cli.exe` 配置路径；
-  - 安装完成后自动打开 Obsidian。
+  - 安装完成后自动打开 Obsidian 并定位到「第二大脑」。
 - **主流大模型 API 全覆盖 + 超低门槛导入**：
   - 支持 **4 种原生协议**：OpenAI Chat Completions 兼容、OpenAI Responses API、Anthropic Claude Messages API、Google Gemini 原生 API；
   - 内置 18+ 预设：DeepSeek、OpenAI、Claude、Gemini、OpenRouter、硅基流动、阿里云百炼 Qwen、Moonshot Kimi、智谱 GLM、火山方舟、MiniMax、xAI Grok、Groq、Together、Mistral、Ollama / LM Studio 本地免 Key 等；
@@ -27,9 +28,9 @@
 
 ### 方式一：Windows 一键安装包（推荐）
 
-1. 前往 Releases 下载 `SecondBrain-Setup-v1.1.0.exe`；
-2. 双击运行，选择「创建全新空白库」或「挂载到已有库」，按需勾选第三方插件；
-3. 打开 Obsidian，信任并启用第三方插件；
+1. 前往 Releases 下载 `SecondBrain-Setup-v1.2.0.exe`；
+2. 双击运行，选择「创建全新空白库」或「挂载到已有库」，按需勾选 Obsidian 自动安装、CodexBar 组件与第三方插件；
+3. 点击「一键安装并启动」，进入 Obsidian 后信任并启用第三方插件；
 4. 点击左侧「仪表盘」图标，再点击顶部右上角「**接入模型**」，完成 1 分钟配置即可使用。
 
 > 提示：由于安装包为个人开源未做代码签名，Windows SmartScreen 首次打开可能提示“已保护你的电脑”，点击「更多信息 → 仍要运行」即可。
@@ -40,9 +41,12 @@
 2. 将 `vault-template/第二大脑.md`、`第二大脑使用指南.md` 复制到库根目录（可选）；
 3. 在 Obsidian「设置 → 第三方插件」启用「第二大脑看板」。
 
-### 方式三：可选 CodexBar Harness 版 CLI
+### 方式三：可选 CodexBar Harness 版组件（CLI + 桌面托盘端）
 
-仓库中不存放大型可执行文件。如需 DeepSeek Harness 额度读取，请从 Releases 单独下载 `codexbar-cli-harness-win-x64.zip`（含构建补丁说明），或在插件「设置 → 第二大脑看板 → CodexBar CLI 路径」中指定你自己安装/编译的 `codexbar-cli.exe`。
+安装器默认已支持一键自动下载并校验配置，无需手动搬运文件。如需单独下载，请前往 Releases：
+
+- `codexbar-cli-harness-win-x64.zip`（7.26 MB，供插件调用读取 Codex / Gemini Antigravity / DeepSeek Harness 额度）
+- `codexbar-desktop-harness-win-x64.zip`（11.24 MB，可选桌面托盘端，方便 GUI 登录和查看）
 
 补丁源码与复现步骤见 [docs/codexbar-harness/README.md](docs/codexbar-harness/README.md)。
 
