@@ -7,7 +7,7 @@
 ## ✨ 核心特性
 
 - **开箱即用原生视图**：点击 Obsidian 左侧「仪表盘」图标即可直接打开完整规划板（也保留 `第二大脑.md` 原生 `second-brain` 代码块与旧版 Dataview 兼容桥）。
-- **单个 `.exe` 一键全家桶安装器（v1.2.0）**：Windows 双击 `SecondBrain-Setup-v1.2.0.exe` 即可一站式完成：
+- **单个 `.exe` 一键全家桶安装器**：Windows 双击 Releases 中的 `SecondBrain-Setup-*.exe` 即可安装：
   - 若本机**未安装 Obsidian**，自动从官网 GitHub Release 下载并静默安装（SHA-256 校验）；
   - 无损挂载到已有 Obsidian 库，**或** 一键创建全新空白「第二大脑」库；
   - 自动从本项目 Release 下载并配置 **CodexBar CLI（Harness 版）**，可选下载 **CodexBar 桌面托盘端**（方便 GUI 登录 Codex / Gemini / DeepSeek）；
@@ -28,7 +28,7 @@
 
 ### 方式一：Windows 一键安装包（推荐）
 
-1. 前往 Releases 下载 `SecondBrain-Setup-v1.2.0.exe`；
+1. 前往 Releases 下载主安装包 `SecondBrain-Setup-*.exe`；
 2. 双击运行，选择「创建全新空白库」或「挂载到已有库」，按需勾选 Obsidian 自动安装、CodexBar 组件与第三方插件；
 3. 点击「一键安装并启动」，进入 Obsidian 后信任并启用第三方插件；
 4. 点击左侧「仪表盘」图标，再点击顶部右上角「**接入模型**」，完成 1 分钟配置即可使用。

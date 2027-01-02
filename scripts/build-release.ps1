@@ -1,14 +1,16 @@
-﻿$ErrorActionPreference = 'Stop'
+﻿param([string]$OutDir = (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'release'))
+
+$ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $PluginSrc = Join-Path $RepoRoot 'plugin\second-brain-dashboard'
 $TemplateSrc = Join-Path $RepoRoot 'vault-template'
 $LauncherDir = Join-Path $RepoRoot 'launcher'
-$OutDir = Join-Path (Split-Path -Parent $RepoRoot) 'release'
+$OutDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutDir)
 $StageDir = Join-Path $OutDir '_payload_stage'
 $PayloadZip = Join-Path $OutDir 'payload.zip'
-$OutExe = Join-Path $OutDir 'SecondBrain-Setup-v1.2.0.exe'
+$OutExe = Join-Path $OutDir 'SecondBrain-Setup-v1.2.1.exe'
 $CscPath = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 
 if (-not (Test-Path $CscPath)) {

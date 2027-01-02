@@ -44,7 +44,7 @@ namespace SecondBrainSetup
 
     internal static class InstallerCore
     {
-        private const string AppVersion = "1.2.0";
+        public const string AppVersion = "1.2.1";
         private const string OwnRepo = "kokilathotamahadeva-tech/second-brain-starter";
         private const string ObsidianRepo = "obsidianmd/obsidian-releases";
         private const string CodexBarCliAssetName = "codexbar-cli-harness-win-x64.zip";
@@ -77,7 +77,7 @@ namespace SecondBrainSetup
             new PluginSpec(
                 "cmdr",
                 "Commander（自定义工具栏图标，可选）",
-                "phibr0/cmdr",
+                "jsmorabito/obsidian-commander",
                 false,
                 null
             )
@@ -223,7 +223,7 @@ namespace SecondBrainSetup
             return null;
         }
 
-        public static string RunInstall(
+        public static List<string> RunInstall(
             string vaultPath,
             bool createNew,
             bool installObsidian,
@@ -237,6 +237,7 @@ namespace SecondBrainSetup
             Action<int, string> progress)
         {
             ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | (SecurityProtocolType)768 | SecurityProtocolType.Tls;
+            List<string> failures = new List<string>();
 
             string vault = NormalizeVaultPath(vaultPath);
             if (string.IsNullOrEmpty(vault)) throw new ArgumentException("请先选择或填写 Obsidian 库目录。");
@@ -259,10 +260,14 @@ namespace SecondBrainSetup
                 try
                 {
                     obsExe = DownloadAndInstallObsidian(log, progress);
+                    if (obsExe == null)
+                    {
+                        RecordFailure(failures, log, "安装 Obsidian", "未检测到已安装的 Obsidian，请完成安装向导或前往 https://obsidian.md/download 手动安装。");
+                    }
                 }
                 catch (Exception ex)
                 {
-                    log("⚠ Obsidian 自动安装失败（请手动访问 https://obsidian.md/download）：" + ex.Message);
+                    RecordFailure(failures, log, "安装 Obsidian", ex.Message + "。请前往 https://obsidian.md/download 手动安装。");
                 }
             }
             else if (obsExe != null)
@@ -307,18 +312,22 @@ namespace SecondBrainSetup
                         }
 
                         Directory.CreateDirectory(Path.GetDirectoryName(dst));
-                        bool isTemplateNote = rel.Equals("第二大脑.md", StringComparison.OrdinalIgnoreCase) ||
-                                              rel.Equals("第二大脑使用指南.md", StringComparison.OrdinalIgnoreCase) ||
-                                              rel.StartsWith("_dashboard\\", StringComparison.OrdinalIgnoreCase);
-                        if (!createNew && isTemplateNote && File.Exists(dst))
+                        bool isVaultTemplate = !rel.StartsWith(".obsidian\\plugins\\second-brain-dashboard\\", StringComparison.OrdinalIgnoreCase);
+                        FileStream output;
+                        try
                         {
+                            output = new FileStream(dst, isVaultTemplate ? FileMode.CreateNew : FileMode.Create, FileAccess.Write, FileShare.None);
+                        }
+                        catch (IOException)
+                        {
+                            if (!isVaultTemplate || !File.Exists(dst)) throw;
                             log("  保留已有文件：" + rel);
                             continue;
                         }
+                        using (output)
                         using (Stream es = entry.Open())
-                        using (FileStream fs = new FileStream(dst, FileMode.Create, FileAccess.Write, FileShare.None))
                         {
-                            es.CopyTo(fs);
+                            es.CopyTo(output);
                         }
                     }
                 }
@@ -342,7 +351,11 @@ namespace SecondBrainSetup
                 {
                     if (string.Equals(s.Id, pid, StringComparison.OrdinalIgnoreCase)) { spec = s; break; }
                 }
-                if (spec == null) continue;
+                if (spec == null)
+                {
+                    RecordFailure(failures, log, "安装插件 " + pid, "不支持该插件 ID。");
+                    continue;
+                }
                 done++;
                 int basePct = 38 + (int)(26.0 * (done - 1) / Math.Max(1, totalPlugins));
                 progress(basePct, "正在下载插件 " + spec.Id + "…");
@@ -355,24 +368,32 @@ namespace SecondBrainSetup
                 }
                 catch (Exception ex)
                 {
-                    log("⚠ " + spec.Id + " 下载失败（可稍后在 Obsidian 插件市场手动安装）：" + ex.Message);
+                    RecordFailure(failures, log, "安装 " + spec.Label, ex.Message + "。可在 Obsidian 插件市场手动安装。");
                 }
             }
             WriteCommunityPlugins(Path.Combine(obsDir, "community-plugins.json"), enabledIds);
 
             // 5. CodexBar CLI (either user-provided path OR one-click download from our GitHub Release)
             string finalCliPath = "";
+            string cliPathError = null;
             if (!string.IsNullOrWhiteSpace(codexBarExe))
             {
-                string candidate = Path.GetFullPath(codexBarExe.Trim());
-                if (string.Equals(Path.GetFileName(candidate), "codexbar-cli.exe", StringComparison.OrdinalIgnoreCase) &&
-                    File.Exists(candidate))
+                try
                 {
-                    finalCliPath = candidate;
+                    string candidate = Path.GetFullPath(codexBarExe.Trim());
+                    if (string.Equals(Path.GetFileName(candidate), "codexbar-cli.exe", StringComparison.OrdinalIgnoreCase) &&
+                        File.Exists(candidate))
+                    {
+                        finalCliPath = candidate;
+                    }
+                    else
+                    {
+                        cliPathError = "指定的路径无效或文件不存在。";
+                    }
                 }
-                else
+                catch (Exception ex)
                 {
-                    log("⚠ 指定的 CodexBar 路径无效或不存在：" + candidate);
+                    cliPathError = ex.Message;
                 }
             }
 
@@ -385,21 +406,32 @@ namespace SecondBrainSetup
                 }
                 catch (Exception ex)
                 {
-                    log("⚠ CodexBar CLI 自动下载失败（DeepSeek 官方余额 API 不受影响，可稍后在插件设置中重试）：" + ex.Message);
+                    RecordFailure(failures, log, "下载 CodexBar CLI", ex.Message + "。可稍后在插件设置中配置。");
                 }
+            }
+            else if (cliPathError != null)
+            {
+                RecordFailure(failures, log, "绑定 CodexBar CLI", cliPathError);
             }
 
             if (!string.IsNullOrEmpty(finalCliPath))
             {
-                string cacheDir = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "ObsidianSecondBrain",
-                    VaultDigest(vault));
-                Directory.CreateDirectory(cacheDir);
-                JavaScriptSerializer js = new JavaScriptSerializer();
-                string json = js.Serialize(new Dictionary<string, string> { { "executable", finalCliPath } });
-                File.WriteAllText(Path.Combine(cacheDir, "codexbar-cli.json"), json, Utf8NoBom);
-                log("✓ 已绑定 CodexBar CLI：" + finalCliPath);
+                try
+                {
+                    string cacheDir = Path.Combine(
+                        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                        "ObsidianSecondBrain",
+                        VaultDigest(vault));
+                    Directory.CreateDirectory(cacheDir);
+                    JavaScriptSerializer js = new JavaScriptSerializer();
+                    string json = js.Serialize(new Dictionary<string, string> { { "executable", finalCliPath } });
+                    File.WriteAllText(Path.Combine(cacheDir, "codexbar-cli.json"), json, Utf8NoBom);
+                    log("✓ 已绑定 CodexBar CLI：" + finalCliPath);
+                }
+                catch (Exception ex)
+                {
+                    RecordFailure(failures, log, "绑定 CodexBar CLI", ex.Message);
+                }
             }
 
             // 6. Optional CodexBar Desktop tray app (GUI helper for easy provider login)
@@ -410,19 +442,19 @@ namespace SecondBrainSetup
                 try
                 {
                     desktopExePath = DownloadAndExtractCodexBarDesktop(log, progress);
-                    if (!string.IsNullOrEmpty(desktopExePath))
-                    {
-                        TryCreateDesktopShortcut("CodexBar Harness", desktopExePath, "CodexBar Harness 桌面托盘端（用于登录查看 Codex / Gemini / DeepSeek 额度）", log);
-                    }
                 }
                 catch (Exception ex)
                 {
-                    log("⚠ CodexBar 桌面端下载失败（不影响插件和 CLI 使用）：" + ex.Message);
+                    RecordFailure(failures, log, "下载 CodexBar 桌面端", ex.Message);
+                }
+                if (!string.IsNullOrEmpty(desktopExePath))
+                {
+                    TryCreateDesktopShortcut("CodexBar Harness", desktopExePath, "CodexBar Harness 桌面托盘端（用于登录查看 Codex / Gemini / DeepSeek 额度）", log, failures);
                 }
             }
 
             progress(94, "正在收尾并注册库路径…");
-            if (obsExe != null) RegisterVaultInObsidianJson(vault, log);
+            if (obsExe != null) RegisterVaultInObsidianJson(vault, log, failures);
 
             if (launchCodexBarDesktop && !string.IsNullOrEmpty(desktopExePath) && File.Exists(desktopExePath))
             {
@@ -437,7 +469,7 @@ namespace SecondBrainSetup
                 }
                 catch (Exception ex)
                 {
-                    log("  启动 CodexBar 桌面端失败：" + ex.Message);
+                    RecordFailure(failures, log, "启动 CodexBar 桌面端", ex.Message);
                 }
             }
 
@@ -453,19 +485,38 @@ namespace SecondBrainSetup
                     }
                     catch
                     {
-                        Process.Start(new ProcessStartInfo(obsExe) { UseShellExecute = true });
-                        log("✓ 已启动 Obsidian，请在库列表打开：" + vault);
+                        try
+                        {
+                            Process.Start(new ProcessStartInfo(obsExe) { UseShellExecute = true });
+                            log("✓ 已启动 Obsidian，请在库列表打开：" + vault);
+                        }
+                        catch (Exception ex)
+                        {
+                            RecordFailure(failures, log, "打开 Obsidian", ex.Message);
+                        }
                     }
                 }
-                else
+                else if (!installObsidian)
                 {
-                    log("ℹ 未检测到本机 Obsidian，请手动前往 https://obsidian.md/download 安装后打开仓库：" + vault);
+                    RecordFailure(failures, log, "打开 Obsidian", "未检测到 Obsidian。请前往 https://obsidian.md/download 安装，再打开库：" + vault);
                 }
             }
 
-            progress(100, "部署完成！");
-            log("🎉 部署完成！进入 Obsidian 后：① 点「信任作者并启用」 → ② 点左侧「仪表盘」 → ③ 点右上角「接入模型」。");
-            return desktopExePath;
+            progress(100, failures.Count == 0 ? "安装完成" : "安装完成，部分项目失败");
+            log("进入 Obsidian 后：① 点「信任作者并启用」 → ② 点左侧「仪表盘」 → ③ 点右上角「接入模型」。");
+            return failures;
+        }
+
+        private static void RecordFailure(List<string> failures, Action<string> log, string step, string reason)
+        {
+            string message = step + "：" + reason;
+            failures.Add(message);
+            log("⚠ " + message);
+        }
+
+        public static string FormatFailures(List<string> failures)
+        {
+            return "以下项目未完成：\n• " + string.Join("\n• ", failures);
         }
 
         private static string DownloadAndInstallObsidian(Action<string> log, Action<int, string> progress)
@@ -548,11 +599,7 @@ namespace SecondBrainSetup
         {
             List<ReleaseAssetInfo> assets = GetReleaseAssets(OwnRepo);
             ReleaseAssetInfo picked = FindAsset(assets, CodexBarDesktopAssetName);
-            if (picked == null)
-            {
-                log("ℹ 当前 Release 未提供桌面托盘端，已跳过（CLI 已独立可用）。");
-                return "";
-            }
+            if (picked == null) throw new InvalidOperationException("当前 Release 未包含 " + CodexBarDesktopAssetName);
 
             string tmpZip = Path.Combine(Path.GetTempPath(), "SecondBrain-" + CodexBarDesktopAssetName);
             log("正在下载 CodexBar 桌面托盘端（" + FormatSize(picked.Size) + "）…");
@@ -707,14 +754,14 @@ namespace SecondBrainSetup
             return result;
         }
 
-        private static void TryCreateDesktopShortcut(string name, string targetExe, string desc, Action<string> log)
+        private static void TryCreateDesktopShortcut(string name, string targetExe, string desc, Action<string> log, List<string> failures)
         {
             try
             {
                 string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
                 string lnkPath = Path.Combine(desktop, name + ".lnk");
                 Type shellType = Type.GetTypeFromProgID("WScript.Shell");
-                if (shellType == null) return;
+                if (shellType == null) throw new InvalidOperationException("系统无法创建快捷方式。");
                 object shell = Activator.CreateInstance(shellType);
                 object sc = shellType.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { lnkPath });
                 Type scType = sc.GetType();
@@ -726,7 +773,7 @@ namespace SecondBrainSetup
             }
             catch (Exception ex)
             {
-                log("  创建桌面快捷方式失败：" + ex.Message);
+                RecordFailure(failures, log, "创建 CodexBar 桌面快捷方式", ex.Message);
             }
         }
 
@@ -772,7 +819,7 @@ namespace SecondBrainSetup
             File.WriteAllText(path, js.Serialize(list) + "\n", Utf8NoBom);
         }
 
-        private static void RegisterVaultInObsidianJson(string vaultPath, Action<string> log)
+        private static void RegisterVaultInObsidianJson(string vaultPath, Action<string> log, List<string> failures)
         {
             try
             {
@@ -814,7 +861,7 @@ namespace SecondBrainSetup
             }
             catch (Exception ex)
             {
-                log("  提示：未能自动写入 obsidian.json：" + ex.Message);
+                RecordFailure(failures, log, "注册 Obsidian 库", ex.Message + "。可在 Obsidian 中手动打开库目录。");
             }
         }
 
@@ -822,10 +869,11 @@ namespace SecondBrainSetup
         {
             List<ReleaseAssetInfo> assets = GetReleaseAssets(spec.Repo);
             if (assets.Count == 0) throw new InvalidOperationException("Release 中未找到可下载资源。");
+            if (FindAsset(assets, "manifest.json") == null || FindAsset(assets, "main.js") == null)
+                throw new InvalidOperationException("Release 缺少 main.js 或 manifest.json。");
 
             string[] wanted = new string[] { "manifest.json", "main.js", "styles.css" };
             Directory.CreateDirectory(targetDir);
-            int downloaded = 0;
             foreach (ReleaseAssetInfo a in assets)
             {
                 bool match = false;
@@ -843,10 +891,7 @@ namespace SecondBrainSetup
                     if (!string.Equals(actual, a.Sha256, StringComparison.OrdinalIgnoreCase))
                         throw new InvalidOperationException(a.Name + " SHA-256 校验失败");
                 }
-                downloaded++;
             }
-            if (downloaded < 2)
-                throw new InvalidOperationException("Release 缺少 main.js 或 manifest.json。");
 
             if (!string.IsNullOrEmpty(spec.DefaultDataJson))
             {
@@ -894,7 +939,7 @@ namespace SecondBrainSetup
             Color soft = Color.FromArgb(125, 100, 71);
             Color accent = Color.FromArgb(224, 160, 68);
 
-            Text = "第二大脑 · 一键全家桶安装器 v1.2.0";
+            Text = "第二大脑 · 一键全家桶安装器 v" + InstallerCore.AppVersion;
             ClientSize = new Size(650, 700);
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.FixedSingle;
@@ -1230,14 +1275,17 @@ namespace SecondBrainSetup
             {
                 try
                 {
-                    InstallerCore.RunInstall(target, createNew, installObs, dlCli, dlDesktop, selectedPlugins, cli, openObs, launchDesk, AppendLog, SetProgress);
+                    List<string> failures = InstallerCore.RunInstall(target, createNew, installObs, dlCli, dlDesktop, selectedPlugins, cli, openObs, launchDesk, AppendLog, SetProgress);
+                    bool hasFailures = failures.Count > 0;
+                    string title = hasFailures ? "安装完成，部分项目失败" : "安装完成";
+                    string summary = hasFailures ? InstallerCore.FormatFailures(failures) : "安装已完成！";
                     BeginInvoke(new Action(() =>
                         MessageBox.Show(
                             this,
-                            "安装已完成！\n\n进入 Obsidian 后只需 3 步：\n1. 在弹窗点「信任作者并启用」第三方插件\n2. 点击左侧「仪表盘」图标打开第二大脑\n3. 点击右上角「接入模型」，选预设填 Key 即可开始使用\n\n如需 Codex / Gemini / DeepSeek Harness 额度，可在插件设置点击「CodexBar CLI → 测试读取」。",
-                            "安装完成",
+                            summary + "\n\n进入 Obsidian 后只需 3 步：\n1. 在弹窗点「信任作者并启用」第三方插件\n2. 点击左侧「仪表盘」图标打开第二大脑\n3. 点击右上角「接入模型」，选预设填 Key 即可开始使用\n\n如需 Codex / Gemini / DeepSeek Harness 额度，可在插件设置点击「CodexBar CLI → 测试读取」。",
+                            title,
                             MessageBoxButtons.OK,
-                            MessageBoxIcon.Information)));
+                            hasFailures ? MessageBoxIcon.Warning : MessageBoxIcon.Information)));
                 }
                 catch (Exception ex)
                 {
@@ -1295,11 +1343,12 @@ namespace SecondBrainSetup
                 if (noPlugins) plugins.Clear();
                 try
                 {
-                    InstallerCore.RunInstall(
+                    List<string> failures = InstallerCore.RunInstall(
                         vault, create, installObsidian, installCodexBarCli, installCodexBarDesktop,
                         plugins, codexBar, !noOpen, launchDesktop,
                         m => Console.WriteLine(m),
                         (v, s) => { if (!string.IsNullOrEmpty(s)) Console.WriteLine("[" + v + "%] " + s); });
+                    if (failures.Count > 0) Console.WriteLine(InstallerCore.FormatFailures(failures));
                     return 0;
                 }
                 catch (Exception ex)
